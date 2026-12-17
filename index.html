@@ -358,7 +358,7 @@ const PROBLEMAS = [
   "Negativação indevida", "Fraude em empréstimo", "Golpe do Pix",
   "Conta bloqueada", "Revisional de empréstimo", "Revisional de veículo", "Outro",
 ];
-const DOCS = ["RG/CNH", "Comprovante de residência", "Comprovante de renda", "Extrato bancário", "Extrato INSS/benefício", "Contrato de empréstimo", "Boletim de Ocorrência", "Reclamação administrativa protocolada", "Resposta do banco à reclamação", "Contrato de honorários assinado", "Declaração de hipossuficiência assinada"];
+const DOCS = ["RG/CNH", "Comprovante de residência", "Comprovante de renda", "Extrato bancário", "Extrato INSS/benefício", "Contrato de empréstimo", "Boletim de Ocorrência", "Reclamação administrativa protocolada", "Resposta do banco à reclamação", "Contrato de honorários assinado", "Declaração de hipossuficiência assinada", "Certidão de nascimento do(a) menor", "Documento do representante legal (RG/CNH)", "Comprovante de residência do representante", "Termo de guarda/tutela (se houver)"];
 const TAGS = [
   "urgente-pix", "urgente-conta-bloqueada", "reagendar", "sem-resposta",
   "indicação", "gratuidade-elegível", "aguardando-documentos",
@@ -506,7 +506,6 @@ function renderAppShell() {
       <div class="view-toggle" id="viewToggle">
         <button type="button" data-view="quadro" class="active">📋 Quadro</button>
         <button type="button" data-view="processos">⚖️ Processos</button>
-        <button type="button" data-view="prazos">⏰ Prazos</button>
         <button type="button" data-view="dashboard">📊 Dashboard</button>
       </div>
     </div>
@@ -514,7 +513,6 @@ function renderAppShell() {
     <div class="board-wrap" id="boardWrap"><div class="board" id="board"></div></div>
     <div class="kpis" id="kpiProcessos" style="display:none;"></div>
     <div class="board-wrap" id="boardProcessosWrap" style="display:none;"><div class="board" id="boardProcessos"></div></div>
-    <div class="dashboard-wrap" id="prazosWrap" style="display:none;"></div>
     <div class="dashboard-wrap" id="dashboardWrap" style="display:none;"></div>
     <div class="note">Dados salvos na nuvem (Supabase) e compartilhados com toda a equipe do escritório em tempo real.</div>
     <div id="modalRoot"></div>
@@ -550,12 +548,10 @@ function setActiveView(view) {
   document.getElementById('boardWrap').style.display = view === 'quadro' ? '' : 'none';
   document.getElementById('boardProcessosWrap').style.display = view === 'processos' ? '' : 'none';
   document.getElementById('kpiProcessos').style.display = view === 'processos' ? '' : 'none';
-  document.getElementById('kpiStrip').style.display = (view === 'processos' || view === 'prazos') ? 'none' : '';
-  document.getElementById('prazosWrap').style.display = view === 'prazos' ? '' : 'none';
+  document.getElementById('kpiStrip').style.display = view === 'processos' ? 'none' : '';
   document.getElementById('dashboardWrap').style.display = view === 'dashboard' ? '' : 'none';
   if (view === 'dashboard') renderDashboard();
   if (view === 'processos') renderBoardProcessos();
-  if (view === 'prazos') renderPrazos();
 }
 
 function subscribeRealtime() {
@@ -634,6 +630,9 @@ function fromRow(row) {
     cpf: row.cpf || '', rg: row.rg || '', nacionalidade: row.nacionalidade || 'brasileira(o)', sexo: row.sexo || '',
     estadoCivil: row.estado_civil || '', profissao: row.profissao || '', enderecoCompleto: row.endereco_completo || '',
     email: row.email || '',
+    menor: row.menor || 'Não', menorNascimento: row.menor_nascimento || '', repNome: row.rep_nome || '', repParentesco: row.rep_parentesco || '', repSexo: row.rep_sexo || '',
+    repNacionalidade: row.rep_nacionalidade || 'brasileira(o)', repEstadoCivil: row.rep_estado_civil || '', repProfissao: row.rep_profissao || '', repRg: row.rep_rg || '', repCpf: row.rep_cpf || '',
+    repTelefone: row.rep_telefone || '', repEndereco: row.rep_endereco || '',
     temHonorariosIniciais: row.tem_honorarios_iniciais || 'Não', valorHonorariosIniciais: row.valor_honorarios_iniciais || '',
     motivoNaoConversao: row.motivo_nao_conversao || '', quemIndicou: row.quem_indicou || '',
     senhaGov: row.senha_gov || '', clienteNovoRecorrente: row.cliente_novo_recorrente || 'Novo',
@@ -655,6 +654,9 @@ function toRow(lead) {
     cpf: lead.cpf || '', rg: lead.rg || '', nacionalidade: lead.nacionalidade || '', sexo: lead.sexo || '',
     estado_civil: lead.estadoCivil || '', profissao: lead.profissao || '', endereco_completo: lead.enderecoCompleto || '',
     email: lead.email || '',
+    menor: lead.menor || 'Não', menor_nascimento: lead.menorNascimento || '', rep_nome: lead.repNome || '', rep_parentesco: lead.repParentesco || '', rep_sexo: lead.repSexo || '',
+    rep_nacionalidade: lead.repNacionalidade || '', rep_estado_civil: lead.repEstadoCivil || '', rep_profissao: lead.repProfissao || '', rep_rg: lead.repRg || '', rep_cpf: lead.repCpf || '',
+    rep_telefone: lead.repTelefone || '', rep_endereco: lead.repEndereco || '',
     tem_honorarios_iniciais: lead.temHonorariosIniciais || 'Não', valor_honorarios_iniciais: lead.valorHonorariosIniciais || '',
     motivo_nao_conversao: lead.motivoNaoConversao || '', quem_indicou: lead.quemIndicou || '',
     senha_gov: lead.senhaGov || '', cliente_novo_recorrente: lead.clienteNovoRecorrente || 'Novo',
@@ -1208,7 +1210,7 @@ function cardHtml(lead) {
           ${lead.dataCriacao ? `<div class="meta">📅 Criado em ${new Date(lead.dataCriacao).toLocaleDateString('pt-BR')}</div>` : ''}
         </div>
       </div>
-      <div class="tags">${followupHtml}${parceiroHtml}${tagsHtml}</div>
+      <div class="tags">${(lead.menor === 'Impúbere' || lead.menor === 'Púbere') ? '<span class="tag">👶 Menor</span>' : ''}${followupHtml}${parceiroHtml}${tagsHtml}</div>
       <div style="display:flex; gap:6px; margin-top:8px;">
         <select class="card-stage-select" data-id="${lead.id}" style="flex:1; margin-top:0;">${stageOptions}</select>
         <button type="button" class="btn-followup-mini" data-id="${lead.id}" title="Follow-up e motivo de não conversão" style="flex-shrink:0; border:1px solid var(--border); background:var(--paper); border-radius:7px; padding:0 9px; cursor:pointer; font-size:13px;">📅</button>
@@ -1344,6 +1346,7 @@ function emptyLead() {
     temParceiro: 'Não', parceiroNome: '', parceiroContato: '', parceiroPercentual: '', parceiroOab: '', parceiroEndereco: '',
     analfabeto: 'Não', rogoNome: '', rogoCpf: '',
     cpf: '', rg: '', nacionalidade: 'brasileira(o)', sexo: '', estadoCivil: '', profissao: '', enderecoCompleto: '', email: '',
+    menor: 'Não', menorNascimento: '', repNome: '', repParentesco: '', repSexo: '', repNacionalidade: 'brasileira(o)', repEstadoCivil: '', repProfissao: '', repRg: '', repCpf: '', repTelefone: '', repEndereco: '',
     temHonorariosIniciais: 'Não', valorHonorariosIniciais: '',
     motivoNaoConversao: '', quemIndicou: '', senhaGov: '', clienteNovoRecorrente: 'Novo',
     proximoFollowup: '', notas: [],
@@ -1413,7 +1416,7 @@ function openModal(id) {
             ${(!isNew && lead.dataCriacao) ? `<div class="form-row full"><small>📅 Lead criado em ${new Date(lead.dataCriacao).toLocaleDateString('pt-BR')} às ${new Date(lead.dataCriacao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${lead.criadoPor ? ' · por ' + escapeHtml(lead.criadoPor) : ''}</small></div>` : ''}
             ${lead.driveFolderUrl ? `<div class="form-row full"><a href="${escapeHtml(lead.driveFolderUrl)}" target="_blank" rel="noopener" class="btn btn-ghost" style="display:inline-block; text-decoration:none;">📁 Abrir pasta no Google Drive</a></div>` : ''}
             ${(lead.stage === 'Sem viabilidade jurídica' && lead.driveFolderUrl) ? `<div class="form-row full"><button type="button" class="btn btn-ghost" id="btnApagarPasta">🗑️ Apagar pasta do Drive (o lead continua no CRM)</button></div>` : ''}
-            ${lead.driveFolderUrl ? `<div class="form-row full"><label>Nome da pasta no Drive</label><div style="display:flex; gap:8px; flex-wrap:wrap;"><input id="f_driveNome" autocomplete="off" style="flex:1; min-width:220px;" value="${escapeHtml(lead.nome + (lead.cpf ? ' - ' + lead.cpf : ''))}" placeholder="Ex.: Priscila Neves André - 000.000.000-00"><button type="button" class="btn btn-ghost" id="btnRenomearPasta">✏️ Renomear pasta</button></div><small>Renomeia a pasta do cliente no Google Drive (o nome do lead no CRM não muda).</small></div>` : ''}
+            ${lead.driveFolderUrl ? `<div class="form-row full"><button type="button" class="btn btn-ghost" id="btnRenomearPasta">✏️ Renomear pasta do Drive</button></div>` : ''}
             ${lead.driveFolderStatus ? `<div class="form-row full"><small>📁 Pasta do Drive: ${escapeHtml(lead.driveFolderStatus)}</small></div>` : ''}
 
             <div class="form-row full" style="border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px;">
@@ -1422,6 +1425,35 @@ function openModal(id) {
             </div>
             <div class="form-row"><label>CPF</label><input id="f_cpf" autocomplete="off" value="${escapeHtml(lead.cpf || '')}" placeholder="xxx.xxx.xxx-xx"></div>
             <div class="form-row"><label>RG</label><input id="f_rg" autocomplete="off" value="${escapeHtml(lead.rg || '')}" placeholder="Número do RG"></div>
+            <div class="form-row full" style="border-top:1px solid var(--border); padding-top:12px;">
+              <label>Cliente é menor de idade?</label>
+              <select id="f_menor">
+                <option value="Não" ${lead.menor !== 'Impúbere' && lead.menor !== 'Púbere' ? 'selected' : ''}>Não</option>
+                <option value="Impúbere" ${lead.menor === 'Impúbere' ? 'selected' : ''}>Sim — menor impúbere (menos de 16 anos): representado(a) pelo responsável legal</option>
+                <option value="Púbere" ${lead.menor === 'Púbere' ? 'selected' : ''}>Sim — menor púbere (16 a 17 anos): assistido(a) pelo responsável legal</option>
+              </select>
+              <p style="font-size:11px; color:#6b6459; margin:6px 0 0;">ℹ️ Se marcado, o <b>nome, CPF, RG, sexo e endereço acima são do(a) menor</b>, e os dados abaixo são do representante legal. A procuração, o contrato e as declarações passam a ser gerados em nome do(a) menor, representado(a) ou assistido(a) pelo representante.</p>
+            </div>
+            <div class="form-row full" id="menorWrap" style="display:${lead.menor === 'Impúbere' || lead.menor === 'Púbere' ? 'block' : 'none'};">
+              <div style="background: var(--gold-light); border-radius: 8px; padding: 12px 14px; margin-bottom: 4px;">
+                <label style="margin-bottom:8px;">👶 Dados do(a) menor e do representante legal</label>
+                <div class="form-grid">
+                  <div class="form-row"><label>Data de nascimento do(a) menor</label><input type="date" id="f_menorNascimento" value="${escapeHtml(lead.menorNascimento || '')}"></div>
+                  <div class="form-row"><label>Vínculo do representante</label>
+                    <select id="f_repParentesco">${['', 'Mãe', 'Pai', 'Tutor(a)', 'Curador(a)', 'Guardião(ã) legal'].map(v => `<option value="${v}" ${lead.repParentesco === v ? 'selected' : ''}>${v || '— Selecione —'}</option>`).join('')}</select></div>
+                  <div class="form-row full"><label>Nome completo do representante legal</label><input id="f_repNome" autocomplete="off" value="${escapeHtml(lead.repNome || '')}"></div>
+                  <div class="form-row"><label>Sexo do representante</label>
+                    <select id="f_repSexo">${['', 'Feminino', 'Masculino'].map(v => `<option value="${v}" ${lead.repSexo === v ? 'selected' : ''}>${v || '— Não informado —'}</option>`).join('')}</select></div>
+                  <div class="form-row"><label>Nacionalidade</label><input id="f_repNacionalidade" value="${escapeHtml(lead.repNacionalidade || 'brasileira(o)')}"></div>
+                  <div class="form-row"><label>Estado civil (opcional)</label><input id="f_repEstadoCivil" value="${escapeHtml(lead.repEstadoCivil || '')}" placeholder="Ex.: casada(o)"></div>
+                  <div class="form-row"><label>Profissão (opcional)</label><input id="f_repProfissao" value="${escapeHtml(lead.repProfissao || '')}"></div>
+                  <div class="form-row"><label>CPF do representante</label><input id="f_repCpf" autocomplete="off" value="${escapeHtml(lead.repCpf || '')}" placeholder="xxx.xxx.xxx-xx"></div>
+                  <div class="form-row"><label>RG do representante (opcional)</label><input id="f_repRg" autocomplete="off" value="${escapeHtml(lead.repRg || '')}"></div>
+                  <div class="form-row"><label>Telefone do representante</label><input id="f_repTelefone" value="${escapeHtml(lead.repTelefone || '')}"></div>
+                  <div class="form-row full"><label>Endereço residencial completo do representante</label><input id="f_repEndereco" autocomplete="off" value="${escapeHtml(lead.repEndereco || '')}"></div>
+                </div>
+              </div>
+            </div>
             <div class="form-row full">
               <label>Cliente não sabe ler/escrever (analfabeto)?</label>
               <select id="f_analfabeto"><option ${lead.analfabeto!=='Sim'?'selected':''}>Não</option><option ${lead.analfabeto==='Sim'?'selected':''}>Sim</option></select>
@@ -1612,6 +1644,9 @@ function openModal(id) {
   document.getElementById('f_temParceiro').addEventListener('change', (e) => {
     document.getElementById('parceiroWrap').style.display = e.target.value === 'Sim' ? 'block' : 'none';
   });
+  document.getElementById('f_menor').addEventListener('change', (e) => {
+    document.getElementById('menorWrap').style.display = (e.target.value === 'Impúbere' || e.target.value === 'Púbere') ? 'block' : 'none';
+  });
   document.getElementById('f_analfabeto').addEventListener('change', (e) => {
     document.getElementById('rogoWrap').style.display = e.target.value === 'Sim' ? 'block' : 'none';
   });
@@ -1703,27 +1738,28 @@ function openModal(id) {
 
   const btnRenomear = document.getElementById('btnRenomearPasta');
   if (btnRenomear) btnRenomear.addEventListener('click', async () => {
-    const novoNome = (document.getElementById('f_driveNome').value || '').trim();
-    if (!novoNome) { alert('Digite o novo nome da pasta.'); return; }
-    if (!confirm('Renomear a pasta do Drive para:\n\n' + novoNome + '\n\nConfirmar?')) return;
+    const nomeAtual = (document.getElementById('f_nome').value || lead.nome || '').trim();
+    const cpfAtual = ((document.getElementById('f_cpf') || {}).value || lead.cpf || '').trim();
+    const sugestao = nomeAtual + (cpfAtual ? ' - ' + cpfAtual : '');
+    const novo = prompt('Novo nome da pasta no Drive:', sugestao);
+    if (novo === null) return;
+    if (!novo.trim()) { alert('O nome da pasta não pode ficar vazio.'); return; }
     btnRenomear.disabled = true; btnRenomear.textContent = 'Renomeando...';
     try {
-      const m = (lead.driveFolderUrl || '').match(/folders\/([A-Za-z0-9_-]+)/);
-      const r = await fetch(SUPABASE_URL + '/functions/v1/rename-client-drive-folder', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ lead_id: lead.id, folder_id: m ? m[1] : null, novo_nome: novoNome }) });
+      const r = await fetch(SUPABASE_URL + '/functions/v1/manage-client-drive-folder', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'rename', lead_id: lead.id, new_name: novo.trim() }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || r.status);
-      alert('Pasta renomeada no Drive.');
-      btnRenomear.disabled = false; btnRenomear.textContent = '✏️ Renomear pasta';
-    } catch (e) { alert('Não foi possível renomear a pasta.\n\nErro técnico: ' + e.message); btnRenomear.disabled = false; btnRenomear.textContent = '✏️ Renomear pasta'; }
+      alert('Pasta renomeada no Drive para: ' + novo.trim());
+    } catch (e) { alert('Não foi possível renomear a pasta.\n\nErro técnico: ' + e.message); }
+    btnRenomear.disabled = false; btnRenomear.textContent = '✏️ Renomear pasta do Drive';
   });
-
   const btnApagar = document.getElementById('btnApagarPasta');
   if (btnApagar) btnApagar.addEventListener('click', async () => {
     if ((lead.processos || []).length && !confirm('Este cliente tem processos cadastrados. Mesmo assim apagar a pasta do Drive?')) return;
     if (!confirm('Apagar a pasta do Drive deste lead? Ela vai para a lixeira do Drive (recuperável por 30 dias). O lead continua no CRM.')) return;
     btnApagar.disabled = true; btnApagar.textContent = 'Apagando...';
     try {
-      const r = await fetch(SUPABASE_URL + '/functions/v1/trash-client-drive-folder', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ lead_id: lead.id }) });
+      const r = await fetch(SUPABASE_URL + '/functions/v1/manage-client-drive-folder', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ action: 'trash', lead_id: lead.id }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || r.status);
       alert('Pasta enviada para a lixeira do Drive. O lead permanece no CRM.');
@@ -1771,6 +1807,12 @@ function openModal(id) {
     lead.profissao = document.getElementById('f_profissao').value.trim();
     lead.enderecoCompleto = document.getElementById('f_enderecoCompleto').value.trim();
     lead.email = document.getElementById('f_email').value.trim();
+    lead.menor = document.getElementById('f_menor').value;
+    const _menor = lead.menor === 'Impúbere' || lead.menor === 'Púbere';
+    const _v = (id) => _menor ? document.getElementById(id).value.trim() : '';
+    lead.menorNascimento = _v('f_menorNascimento'); lead.repNome = _v('f_repNome'); lead.repParentesco = _v('f_repParentesco'); lead.repSexo = _v('f_repSexo');
+    lead.repNacionalidade = _v('f_repNacionalidade'); lead.repEstadoCivil = _v('f_repEstadoCivil'); lead.repProfissao = _v('f_repProfissao');
+    lead.repCpf = _v('f_repCpf'); lead.repRg = _v('f_repRg'); lead.repTelefone = _v('f_repTelefone'); lead.repEndereco = _v('f_repEndereco');
     lead.valorAproximado = document.getElementById('f_valorAproximado').value.trim();
     lead.stage = document.getElementById('f_stage').value;
     lead.docs = Array.from(selectedDocs);
@@ -1810,6 +1852,9 @@ function readFormIntoLead(baseLead) {
     sexo: document.getElementById('f_sexo') ? document.getElementById('f_sexo').value : (baseLead.sexo || ''),
     estadoCivil: val('f_estadoCivil'), profissao: val('f_profissao'), enderecoCompleto: val('f_enderecoCompleto'),
     email: val('f_email'), valorAproximado: val('f_valorAproximado'),
+    menor: val('f_menor') || 'Não', menorNascimento: val('f_menorNascimento'), repNome: val('f_repNome'), repParentesco: val('f_repParentesco'), repSexo: val('f_repSexo'),
+    repNacionalidade: val('f_repNacionalidade'), repEstadoCivil: val('f_repEstadoCivil'), repProfissao: val('f_repProfissao'), repCpf: val('f_repCpf'), repRg: val('f_repRg'),
+    repTelefone: val('f_repTelefone'), repEndereco: val('f_repEndereco'),
     temParceiro: document.getElementById('f_temParceiro') ? document.getElementById('f_temParceiro').value : 'Não',
     parceiroNome: val('f_parceiroNome'), parceiroContato: val('f_parceiroContato'), parceiroPercentual: val('f_parceiroPercentual'),
     parceiroOab: val('f_parceiroOab'), parceiroEndereco: val('f_parceiroEndereco'),
@@ -1927,6 +1972,13 @@ function pSectionTitle(text) {
   return `<div style="background:#F1EAE2; color:#15253F; font-weight:bold; font-size:12px; padding:6px 10px; margin:16px 0 4px; border-radius:4px;">${escapeHtml(text)}</div>`;
 }
 
+function camposDoc(lead) {
+  if (lead.menor === 'Impúbere' || lead.menor === 'Púbere') {
+    return [['nome','Nome do(a) menor'],['menorNascimento','Data de nascimento do(a) menor'],['repNome','Nome do representante legal'],['repParentesco','Vínculo do representante'],['repCpf','CPF do representante legal'],['repEndereco','Endereço do representante']];
+  }
+  return [['nome','Nome'],['cpf','CPF'],['enderecoCompleto','Endereço completo']];
+}
+
 function checarDadosMinimos(lead, campos) {
   const faltando = campos.filter(([key]) => !lead[key]);
   if (faltando.length > 0) {
@@ -2032,6 +2084,57 @@ function gerarDocumento(tipo, lead) {
     .filter(Boolean)
     .map(t => escapeHtml(t));
 
+  // ---------- menor de idade (impúbere: representado(a); púbere: assistido(a)) ----------
+  const ehMenor = lead.menor === 'Impúbere' || lead.menor === 'Púbere';
+  const fmtData = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR') : '';
+  const repSx = lead.repSexo;
+  const repPortador = repSx === 'Feminino' ? 'portadora' : repSx === 'Masculino' ? 'portador' : 'portador(a)';
+  const repDomic = repSx === 'Feminino' ? 'domiciliada' : repSx === 'Masculino' ? 'domiciliado' : 'domiciliado(a)';
+  const repInscr = repSx === 'Feminino' ? 'inscrita' : repSx === 'Masculino' ? 'inscrito' : 'inscrito(a)';
+  const oMenor = lead.sexo === 'Feminino' ? 'a menor' : lead.sexo === 'Masculino' ? 'o menor' : 'o(a) menor';
+  const qualificadoTxt = lead.sexo === 'Feminino' ? 'qualificada' : lead.sexo === 'Masculino' ? 'qualificado' : 'qualificado(a)';
+  const menorNasc = lead.sexo === 'Feminino' ? 'nascida' : lead.sexo === 'Masculino' ? 'nascido' : 'nascido(a)';
+  const menorRepres = lead.menor === 'Púbere' ? (lead.sexo === 'Feminino' ? 'assistida' : lead.sexo === 'Masculino' ? 'assistido' : 'assistido(a)')
+                                               : (lead.sexo === 'Feminino' ? 'representada' : lead.sexo === 'Masculino' ? 'representado' : 'representado(a)');
+  const vinc = (() => {
+    const v = (lead.repParentesco || '').toLowerCase();
+    if (v.startsWith('mãe') || v.startsWith('mae')) return { pos: 'sua', nome: 'genitora' };
+    if (v.startsWith('pai')) return { pos: 'seu', nome: 'genitor' };
+    if (v.startsWith('tutor')) return repSx === 'Feminino' ? { pos: 'sua', nome: 'tutora' } : { pos: 'seu', nome: 'tutor' };
+    if (v.startsWith('curador')) return repSx === 'Feminino' ? { pos: 'sua', nome: 'curadora' } : { pos: 'seu', nome: 'curador' };
+    if (v.startsWith('guardi')) return repSx === 'Feminino' ? { pos: 'sua', nome: 'guardiã legal' } : { pos: 'seu', nome: 'guardião legal' };
+    return { pos: 'seu(sua)', nome: 'representante legal' };
+  })();
+  const repQualif = [lead.repNacionalidade, lead.repEstadoCivil, lead.repProfissao]
+    .map(t => ajustarGenero((t || '').trim(), repSx)).filter(Boolean).map(t => escapeHtml(t));
+  const repEndTxt = (lead.repEndereco || '').trim();
+  const menorEndTxt = (lead.enderecoCompleto || '').trim();
+  // qualificação do(a) representante (sem o nome)
+  const repFrags = () => {
+    const f = [...repQualif];
+    if (lead.repRg) f.push(`${repPortador} da cédula de identidade RG ${escapeHtml(lead.repRg)}`);
+    f.push(`${repInscr} no CPF ${escapeHtml(lead.repCpf)}`);
+    f.push(`residente e ${repDomic} no endereço ${escapeHtml(repEndTxt)}`);
+    return f.join(', ');
+  };
+  // qualificação do(a) menor (sem o nome)
+  const menorFrags = () => {
+    const f = [ajustarGenero((lead.nacionalidade || '').trim(), lead.sexo)].filter(Boolean).map(t => escapeHtml(t));
+    f.push(`${menorNasc} em ${escapeHtml(fmtData(lead.menorNascimento))}`);
+    if (lead.cpf) f.push(`${lead.sexo === 'Feminino' ? 'inscrita' : lead.sexo === 'Masculino' ? 'inscrito' : 'inscrito(a)'} no CPF ${escapeHtml(lead.cpf)}`);
+    if (lead.rg) f.push(`${lead.sexo === 'Feminino' ? 'portadora' : lead.sexo === 'Masculino' ? 'portador' : 'portador(a)'} da cédula de identidade RG ${escapeHtml(lead.rg)}`);
+    f.push(lead.menor === 'Púbere' ? 'menor púbere' : 'menor impúbere');
+    if (menorEndTxt) f.push(`residente e ${lead.sexo === 'Feminino' ? 'domiciliada' : lead.sexo === 'Masculino' ? 'domiciliado' : 'domiciliado(a)'} no endereço ${escapeHtml(menorEndTxt)}`);
+    return f.join(', ');
+  };
+  // "MENOR, qualificação, neste ato representado(a) por sua mãe, REPRESENTANTE, qualificação" (procuração e contrato)
+  const menorParteHtml = ehMenor
+    ? `<strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${menorFrags()}, neste ato ${menorRepres} por ${vinc.pos} ${vinc.nome}, <strong>${escapeHtml(lead.repNome).toUpperCase()}</strong>, ${repFrags()}`
+    : '';
+  // quem assina
+  const signNome = ehMenor ? lead.repNome : lead.nome;
+  const signCpf = ehMenor ? lead.repCpf : lead.cpf;
+
   // Procuração e contrato mencionam apenas "ação de conhecimento contra o Banco X" (o problema do caso fica só no CRM)
   let bancoDoc = (lead.banco || '').trim();
   const selProc = document.getElementById('f_docProcesso');
@@ -2063,8 +2166,9 @@ function gerarDocumento(tipo, lead) {
   // Bloco de assinatura ao final do documento — padrão (cidade + data) ou, se o cliente
   // for analfabeto, o bloco completo exigido por lei: impressão digital + assinatura a
   // rogo + 2 testemunhas (art. 595 do CPC c/c praxe cartorária).
-  function blocoAssinatura(papel) {
-    const linhaCidadeData = `<p style="text-align:center; margin-top:24px; font-size:12.5px;">${cidadeAssinatura}, ${hoje}.</p>`;
+  function blocoAssinatura(papel, semResumo) {
+    const linhaCidadeData = `<p style="text-align:center; margin-top:24px; font-size:12.5px;">${cidadeAssinatura}, ${hoje}.</p>`
+      + (ehMenor && !semResumo ? `<p style="text-align:center; font-size:12px;">Assina como ${vinc.nome} e representante legal de ${escapeHtml(lead.nome)}: <strong>${escapeHtml((lead.repNome || '').toUpperCase())}</strong>, CPF ${escapeHtml(lead.repCpf || '')}${lead.menor === 'Púbere' ? '; e assina também o(a) menor, assistido(a) por seu(sua) responsável.' : '.'}</p>` : '');
     if (lead.analfabeto !== 'Sim') return linhaCidadeData;
 
     const nomeRogo = escapeHtml(lead.rogoNome || '');
@@ -2073,8 +2177,8 @@ function gerarDocumento(tipo, lead) {
       ${linhaCidadeData}
       <div style="margin-top:36px;">
         <div style="width:320px; border-top:1px solid #000; padding-top:4px; margin: 40px auto 0;">
-          <strong>${escapeHtml((lead.nome || '').toUpperCase())}</strong><br>
-          CPF: ${escapeHtml(lead.cpf || '')}<br>
+          <strong>${escapeHtml((signNome || '').toUpperCase())}</strong><br>
+          CPF: ${escapeHtml(signCpf || '')}<br>
           <span style="font-size:11px;">(não sabe assinar / analfabeto)</span>
         </div>
       </div>
@@ -2114,7 +2218,7 @@ function gerarDocumento(tipo, lead) {
   let html = '';
 
   if (tipo === 'procuracao') {
-    if (!checarDadosMinimos(lead, [['nome','Nome'],['cpf','CPF'],['enderecoCompleto','Endereço completo']])) return;
+    if (!checarDadosMinimos(lead, camposDoc(lead))) return;
     html = docWrapper(`
       ${pTitle('P R O C U R A Ç Ã O')}
       ${pJust('Pelo presente instrumento particular de mandato por mim abaixo assinado:')}
@@ -2123,6 +2227,7 @@ function gerarDocumento(tipo, lead) {
         if (lead.rg) frag.push(`${portadorTxt} da cédula de identidade RG ${escapeHtml(lead.rg)}`);
         frag.push(`${inscritoTxt} no CPF ${escapeHtml(lead.cpf)}`);
         frag.push(`residente e ${domiciliadoTxt} no endereço ${escapeHtml(lead.enderecoCompleto)}`);
+        if (ehMenor) return pJust(`<strong>OUTORGANTE:</strong> ${menorParteHtml}.`);
         return pJust(`<strong>OUTORGANTE: ${escapeHtml(lead.nome).toUpperCase()},</strong> ${frag.join(', ')}.`);
       })()}
       ${pJust(`<strong>${rotuloOutorgado}: LORENA MARANGON MANTOVANI,</strong> brasileira, advogada, inscrita na OAB/${ESCRITORIO_OAB_UF} sob o n° ${ESCRITORIO_OAB}, com endereço eletrônico: ${ESCRITORIO_EMAIL}${parceiroAoLadoDoNome()}.`)}
@@ -2134,7 +2239,7 @@ function gerarDocumento(tipo, lead) {
   }
 
   if (tipo === 'hipossuficiencia') {
-    if (!checarDadosMinimos(lead, [['nome','Nome'],['cpf','CPF'],['enderecoCompleto','Endereço completo']])) return;
+    if (!checarDadosMinimos(lead, camposDoc(lead))) return;
     html = docWrapper(`
       ${pTitle('DECLARAÇÃO DE HIPOSSUFICIÊNCIA')}
       ${(() => {
@@ -2142,17 +2247,20 @@ function gerarDocumento(tipo, lead) {
         if (lead.rg) frag.push(`${portadorTxt} da cédula de identidade RG ${escapeHtml(lead.rg)}`);
         frag.push(`${inscritoTxt} no CPF sob o nº ${escapeHtml(lead.cpf)}`);
         frag.push(`residente e ${domiciliadoTxt} na ${escapeHtml(lead.enderecoCompleto)}`);
-        return pJust(`Eu, <strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${frag.join(', ')}, para os fins específicos dos preceitos contidos no inciso LXXIV, do art. 5° da Constituição Federal, c/c parágrafo único, do art. 98 e seguintes da Lei n° 13.105/2015 e na Lei n° 7.115/83, DECLARO, sob as penas da Lei, que não possuo condições de arcar com as despesas processuais sem prejuízo de meu sustento, motivo pelo qual, venho requerer o deferimento da concessão dos benefícios da <strong>JUSTIÇA GRATUITA</strong>. Requeiro, ainda que o benefício possa abranger os atos do processo em questão.`);
+        const abertura = ehMenor
+          ? `Eu, <strong>${escapeHtml(lead.repNome).toUpperCase()}</strong>, ${repFrags()}, na qualidade de ${vinc.nome} e representante legal de <strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${menorFrags()}`
+          : `Eu, <strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${frag.join(', ')}`;
+        return pJust(`${abertura}, para os fins específicos dos preceitos contidos no inciso LXXIV, do art. 5° da Constituição Federal, c/c parágrafo único, do art. 98 e seguintes da Lei n° 13.105/2015 e na Lei n° 7.115/83, DECLARO, sob as penas da Lei, ${ehMenor ? 'que ' + oMenor + ' acima ' + qualificadoTxt + ', por mim ' + menorRepres + ', não possui condições de arcar com as despesas processuais sem prejuízo de seu sustento, motivo pelo qual venho requerer, em seu favor,' : 'que não possuo condições de arcar com as despesas processuais sem prejuízo de meu sustento, motivo pelo qual, venho requerer'} o deferimento da concessão dos benefícios da <strong>JUSTIÇA GRATUITA</strong>. Requeiro, ainda que o benefício possa abranger os atos do processo em questão.`);
       })()}
       ${blocoAssinatura('DECLARANTE')}
     `);
   }
 
   if (tipo === 'residencia') {
-    if (!checarDadosMinimos(lead, [['nome','Nome'],['cpf','CPF'],['enderecoCompleto','Endereço completo']])) return;
+    if (!checarDadosMinimos(lead, camposDoc(lead))) return;
     const UF_DE = { AC:'do Acre', AL:'de Alagoas', AP:'do Amapá', AM:'do Amazonas', BA:'da Bahia', CE:'do Ceará', DF:'do Distrito Federal', ES:'do Espírito Santo', GO:'de Goiás', MA:'do Maranhão', MT:'de Mato Grosso', MS:'de Mato Grosso do Sul', MG:'de Minas Gerais', PA:'do Pará', PB:'da Paraíba', PR:'do Paraná', PE:'de Pernambuco', PI:'do Piauí', RJ:'do Rio de Janeiro', RN:'do Rio Grande do Norte', RS:'do Rio Grande do Sul', RO:'de Rondônia', RR:'de Roraima', SC:'de Santa Catarina', SP:'de São Paulo', SE:'de Sergipe', TO:'do Tocantins' };
     const [cidadeRes, ufRes] = (lead.cidadeUf || '').split('/').map(x => (x || '').trim());
-    const endTxt = (lead.enderecoCompleto || '').trim().replace(/[.,;\s]+$/, '');
+    const endTxt = (ehMenor ? (repEndTxt || menorEndTxt) : (lead.enderecoCompleto || '')).trim().replace(/[.,;\s]+$/, '');
     const jaTemCidade = cidadeRes && endTxt.toLowerCase().includes(cidadeRes.toLowerCase());
     const estadoTxt = (ufRes && UF_DE[ufRes.toUpperCase()]) ? ', Estado ' + UF_DE[ufRes.toUpperCase()] : '';
     const sufixoMunicipio = (cidadeRes && !jaTemCidade) ? `, no Município de ${escapeHtml(cidadeRes)}${estadoTxt}` : '';
@@ -2161,20 +2269,22 @@ function gerarDocumento(tipo, lead) {
     const linhaAssinatura = lead.analfabeto === 'Sim' ? '' : `
       <div style="margin-top:40px; text-align:center;">
         <div style="width:360px; border-top:1px solid #000; margin:0 auto; padding-top:4px;">
-          <strong>${escapeHtml((lead.nome || '').toUpperCase())}</strong><br>CPF ${escapeHtml(lead.cpf || '')}
+          <strong>${escapeHtml((signNome || '').toUpperCase())}</strong><br>CPF ${escapeHtml(signCpf || '')}${ehMenor ? '<br><span style="font-size:11px;">' + vinc.nome + ' e representante legal de ' + escapeHtml(lead.nome) + '</span>' : ''}
         </div>
       </div>`;
     html = docWrapper(`
       ${pTitle('DECLARAÇÃO DE RESIDÊNCIA')}
-      ${pJust(`Eu, <strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${fragRes.join(', ')}, declaro, para os devidos fins de direito e comprovação de domicílio, que resido à ${escapeHtml(endTxt)}${sufixoMunicipio}.`)}
+      ${ehMenor
+        ? pJust(`Eu, <strong>${escapeHtml(lead.repNome).toUpperCase()}</strong>, ${[...repQualif, `${repInscr} no CPF sob o nº ${escapeHtml(lead.repCpf)}`].join(', ')}, na qualidade de ${vinc.nome} e representante legal de <strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${menorFrags().replace(/, residente e [^,]+ no endereço .*$/, '')}, declaro, para os devidos fins de direito e comprovação de domicílio, que ${oMenor} ${(!menorEndTxt || menorEndTxt.toLowerCase() === repEndTxt.toLowerCase()) ? 'reside em minha companhia, no endereço' : 'reside no endereço'} ${escapeHtml(endTxt)}${sufixoMunicipio}.`)
+        : pJust(`Eu, <strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${fragRes.join(', ')}, declaro, para os devidos fins de direito e comprovação de domicílio, que resido à ${escapeHtml(endTxt)}${sufixoMunicipio}.`)}
       ${pJust('Por ser a expressão da verdade, firmo a presente declaração para efeitos legais, ciente de que a falsidade da declaração sujeita o declarante às sanções civis, administrativas e criminais previstas na legislação aplicável.')}
-      ${blocoAssinatura('DECLARANTE')}
+      ${blocoAssinatura('DECLARANTE', true)}
       ${linhaAssinatura}
     `);
   }
 
   if (tipo === 'contrato') {
-    if (!checarDadosMinimos(lead, [['nome','Nome'],['cpf','CPF'],['enderecoCompleto','Endereço completo']])) return;
+    if (!checarDadosMinimos(lead, camposDoc(lead))) return;
 
     html = docWrapper(`
       ${pTitle('CONTRATO DE HONORÁRIOS ADVOCATÍCIOS')}
@@ -2183,10 +2293,12 @@ function gerarDocumento(tipo, lead) {
         const frag = [...partesQualif];
         frag.push(`${inscritoTxt} no CPF ${escapeHtml(lead.cpf)}`);
         frag.push(`residente e ${domiciliadoTxt} no endereço ${escapeHtml(lead.enderecoCompleto)}`);
+        if (ehMenor) return pJust(`${menorParteHtml}.`);
         return pJust(`<strong>${escapeHtml(lead.nome).toUpperCase()}</strong>, ${frag.join(', ')}.`);
       })()}
       ${pClause(rotuloContratada + ':')}
       ${pJust(`<strong>LORENA MARANGON MANTOVANI</strong>, brasileira, advogada inscrita na OAB/${ESCRITORIO_OAB_UF} sob o nº ${ESCRITORIO_OAB}, com endereço eletrônico: ${ESCRITORIO_EMAIL}${parceiroAoLadoDoNome()}.`)}
+      ${ehMenor ? pJust(`O presente contrato é firmado em nome do(a) CONTRATANTE menor, ${menorRepres} por ${vinc.pos} ${vinc.nome} e representante legal acima qualificado(a), que o assina em seu favor.`) : ''}
       ${pJust('As partes acima identificadas têm, entre si, justo e acertado o presente Contrato de Honorários Advocatícios, que se regerá pelas cláusulas seguintes e pelas condições descritas no presente.')}
 
       ${pClause('DO OBJETO DO CONTRATO')}
@@ -2254,6 +2366,7 @@ function gerarDocumento(tipo, lead) {
         ${pKV('E-mail', lead.email)}
         ${pKV('CPF', lead.cpf)}
         ${pKV('RG', lead.rg)}
+        ${ehMenor ? pKV('Menor de idade', lead.menor === 'Púbere' ? 'Sim — menor púbere (16 a 17 anos), assistido(a)' : 'Sim — menor impúbere (menos de 16 anos), representado(a)') + pKV('Data de nascimento do(a) menor', fmtData(lead.menorNascimento)) + pKV('Representante legal', lead.repNome + (lead.repParentesco ? ' (' + lead.repParentesco + ')' : '')) + pKV('CPF do representante', lead.repCpf) + pKV('RG do representante', lead.repRg) + pKV('Telefone do representante', lead.repTelefone) + pKV('Qualificação do representante', [lead.repNacionalidade, lead.repEstadoCivil, lead.repProfissao].map(t => ajustarGenero((t || '').trim(), repSx)).filter(Boolean).join(', ')) + pKV('Endereço do representante', lead.repEndereco) : ''}
         ${pKV('Cliente analfabeto (assinatura a rogo)', lead.analfabeto === 'Sim' ? `Sim${lead.rogoNome ? ' — assina a rogo: ' + lead.rogoNome + (lead.rogoCpf ? ' (CPF ' + lead.rogoCpf + ')' : '') : ''}` : '')}
         ${pKV('Nacionalidade', lead.nacionalidade)}
         ${pKV('Estado civil', lead.estadoCivil)}
@@ -2713,182 +2826,6 @@ async function exportToPdf() {
 }
 
 /* ---------- inicialização ---------- */
-// ---------- PRAZOS (DJEN) ----------
-const DJEN_API = 'https://comunicaapi.pje.jus.br/api/v1/comunicacao';
-const DJEN_CACHE_KEY = 'crm_djen_v1';
-let prazosBusy = false, prazosFiltro = 'todos', prazosMsg = '', prazosCliente = '';
-function djenCacheLoad() { try { return JSON.parse(localStorage.getItem(DJEN_CACHE_KEY)) || {}; } catch (e) { return {}; } }
-const DJEN_LIDOS_KEY = 'crm_djen_lidos_v1';
-function lidosLoad() { try { return new Set(JSON.parse(localStorage.getItem(DJEN_LIDOS_KEY)) || []); } catch (e) { return new Set(); } }
-function lidosSave(set) { try { localStorage.setItem(DJEN_LIDOS_KEY, JSON.stringify([...set])); } catch (e) {} }
-function chavePublicacao(l) { return String(l.it.id || (soDigitos(l.p.numero) + '|' + l.it.data + '|' + l.it.tipo)); }
-function djenCacheSave(c) { try { localStorage.setItem(DJEN_CACHE_KEY, JSON.stringify(c)); } catch (e) {} }
-function soDigitos(n) { return (n || '').replace(/\D/g, ''); }
-
-function addDiasUteis(iso, n) {
-  const d = new Date(iso + 'T12:00:00');
-  while (n > 0) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n--; }
-  return d.toISOString().slice(0, 10);
-}
-// Procura "prazo de N dias" no teor. Retorna N ou null.
-function extrairPrazoDias(texto) {
-  const t = (texto || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const m = t.match(/prazo\s+(?:legal\s+|comum\s+|sucessivo\s+)?(?:de\s+|em\s+)?(?:\w+\s+)?\(?(\d{1,3})\)?\s*(?:\([^)]*\)\s*)?dias?/i)
-         || t.match(/(?:no|em)\s+(?:o\s+)?prazo\s+de\s+(\d{1,3})\s*(?:dias?|d)/i)
-         || t.match(/\b(\d{1,3})\s*\([^)]*\)\s*dias?\b/i);
-  const n = m ? parseInt(m[1], 10) : null;
-  return n && n <= 180 ? n : null;
-}
-// Valida o número CNJ (20 dígitos) e o dígito verificador (módulo 97). Retorna '' se ok, ou o motivo.
-function problemaNumeroCnj(numero) {
-  const d = soDigitos(numero);
-  if (!d) return 'número em branco';
-  if (d.length !== 20) return `tem ${d.length} dígitos (o número CNJ tem 20)`;
-  const dv = d.slice(7, 9);
-  const base = BigInt(d.slice(0, 7) + d.slice(9) + '00');
-  const esperado = String(98n - (base % 97n)).padStart(2, '0');
-  return dv === esperado ? '' : `dígito verificador não confere (deveria ser ${esperado}, está ${dv}) — provável erro de digitação`;
-}
-let prazosErros = {};
-function fmtData(iso) { return iso ? iso.split('-').reverse().join('/') : '—'; }
-
-async function djenBuscarProcesso(numero) {
-  const dig = soDigitos(numero);
-  const url = DJEN_API + '?numeroProcesso=' + dig + '&itensPorPagina=100';
-  let j;
-  try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('DJEN respondeu ' + r.status);
-    j = await r.json();
-  } catch (e) {
-    // bloqueio de CORS/rede no navegador: tenta pela Edge Function do Supabase
-    const r2 = await fetch(SUPABASE_URL + '/functions/v1/djen-prazos', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ numero_processo: dig }) });
-    if (!r2.ok) throw new Error('Não foi possível consultar o DJEN (' + (e.message || e) + '; função: ' + r2.status + ')');
-    j = await r2.json();
-  }
-  return (j.items || []).map(it => ({
-    id: it.id, data: (it.data_disponibilizacao || '').slice(0, 10), tribunal: it.siglaTribunal || '', orgao: it.nomeOrgao || '',
-    tipo: it.tipoComunicacao || it.tipoDocumento || '', classe: it.nomeClasse || '', link: it.link || '', texto: it.texto || '',
-  }));
-}
-
-async function buscarPrazosDjen() {
-  if (prazosBusy) return;
-  prazosBusy = true;
-  const cache = djenCacheLoad();
-  const lista = processos.filter(procAtivo).filter(p => soDigitos(p.numero).length === 20);
-  let ok = 0, falhas = 0;
-  for (let i = 0; i < lista.length; i++) {
-    prazosMsg = `Consultando DJEN… ${i + 1} de ${lista.length}`;
-    renderPrazos();
-    delete prazosErros[lista[i].id];
-    try { cache[soDigitos(lista[i].numero)] = { buscadoEm: new Date().toISOString(), itens: await djenBuscarProcesso(lista[i].numero) }; ok++; }
-    catch (e) { falhas++; console.error(e); prazosErros[lista[i].id] = e.message; prazosMsg = 'Erro: ' + e.message; }
-    djenCacheSave(cache);
-    await new Promise(r => setTimeout(r, 400));
-  }
-  prazosMsg = `Busca concluída: ${ok} processo(s) consultado(s)${falhas ? ', ' + falhas + ' com erro (veja o console)' : ''}.`;
-  prazosBusy = false;
-  renderPrazos();
-}
-
-function renderPrazos() {
-  const el = document.getElementById('prazosWrap');
-  if (!el) return;
-  const cache = djenCacheLoad();
-  const hoje = new Date().toISOString().slice(0, 10);
-  const lidos = lidosLoad();
-  const semNumero = processos.filter(procAtivo).filter(p => soDigitos(p.numero).length !== 20);
-  const problemas = processos.filter(procAtivo).map(p => {
-    const motivo = problemaNumeroCnj(p.numero) || (prazosErros[p.id] ? 'a consulta ao DJEN falhou: ' + prazosErros[p.id] : '');
-    return motivo ? { p, lead: leads.find(l => l.id === p.leadId) || {}, motivo } : null;
-  }).filter(Boolean);
-  let linhas = [];
-  processos.forEach(p => {
-    const c = cache[soDigitos(p.numero)];
-    if (!c) return;
-    const lead = leads.find(l => l.id === p.leadId) || {};
-    c.itens.forEach(it => {
-      const dias = extrairPrazoDias(it.texto);
-      const venc = (dias && it.data) ? addDiasUteis(it.data, 1 + dias) : '';
-      linhas.push({ p, lead, it, dias, venc });
-    });
-  });
-  let total = linhas.length;
-  const clientesComDados = [...new Map(linhas.map(l => [l.lead.id, l.lead.nome || '(sem nome)'])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
-  if (prazosCliente && !clientesComDados.some(c => c[0] === prazosCliente)) prazosCliente = '';
-  // processos do cliente selecionado (número + tribunal), para o cabeçalho
-  const procsCliente = prazosCliente ? processos.filter(p => p.leadId === prazosCliente && cache[soDigitos(p.numero)]).map(p => {
-    const it0 = (cache[soDigitos(p.numero)].itens || [])[0] || {};
-    return { numero: p.numero, tribunal: it0.tribunal || '', orgao: it0.orgao || '' };
-  }) : [];
-  if (prazosCliente) linhas = linhas.filter(l => l.lead.id === prazosCliente);
-  const nomeCliente = (clientesComDados.find(c => c[0] === prazosCliente) || [])[1] || '';
-  total = linhas.length;
-  if (prazosFiltro === 'prazo') linhas = linhas.filter(l => l.venc);
-  if (prazosFiltro === 'abertos') linhas = linhas.filter(l => l.venc && l.venc >= hoje);
-  if (prazosCliente) linhas.sort((a, b) => (b.it.data || '').localeCompare(a.it.data || ''));   // histórico: mais recente primeiro
-  else linhas.sort((a, b) => (a.venc && b.venc) ? a.venc.localeCompare(b.venc) : a.venc ? -1 : b.venc ? 1 : (b.it.data || '').localeCompare(a.it.data || ''));
-  const corVenc = v => !v ? '' : v < hoje ? 'color:#8a8a8a;' : v <= addDiasUteis(hoje, 3) ? 'color:var(--red); font-weight:700;' : v <= addDiasUteis(hoje, 7) ? 'color:#b36b00; font-weight:700;' : 'color:var(--green); font-weight:700;';
-  const abertos = linhas.filter(l => l.venc && l.venc >= hoje).length;
-  const filtros = [['todos', 'Todas as publicações'], ['prazo', 'Com prazo identificado'], ['abertos', 'Prazos em aberto']];
-  el.innerHTML = `
-    <div style="padding:18px 26px;">
-      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-        <h2 style="margin:0; font-size:18px; color:var(--navy);">⏰ Prazos — publicações no DJEN</h2>
-        <button class="btn btn-gold" id="btnBuscarDjen" ${prazosBusy ? 'disabled' : ''}>🔄 Buscar prazos no DJEN</button>
-        <select id="prazosCliente"><option value="">Todos os clientes</option>${clientesComDados.map(c => `<option value="${escapeHtml(c[0])}" ${c[0] === prazosCliente ? 'selected' : ''}>${escapeHtml(c[1])}</option>`).join('')}</select>
-        <select id="prazosFiltro">${filtros.map(f => `<option value="${f[0]}" ${f[0] === prazosFiltro ? 'selected' : ''}>${f[1]}</option>`).join('')}</select>
-        <span style="font-size:12px; color:#6b6459;">${escapeHtml(prazosMsg)}</span>
-      </div>
-      <div style="font-size:12px; color:#6b6459; margin-bottom:10px;">
-        ${total} publicação(ões) · ${abertos} prazo(s) em aberto. O vencimento é uma <b>estimativa</b> (dias úteis a partir da disponibilização, sem considerar feriados e suspensões) calculada pelo "prazo de N dias" encontrado no teor — sempre confira no processo.
-        ${semNumero.length ? `<br>⚠️ ${semNumero.length} processo(s) ativo(s) sem número CNJ válido (20 dígitos) não foram consultados.` : ''}
-      </div>
-      <details style="margin-bottom:12px; font-size:12.5px;"><summary style="cursor:pointer; color:var(--navy); font-weight:600;">🔎 Situação da consulta de cada processo</summary>
-        <div style="background:var(--white); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-top:6px;">
-        ${processos.map(p => {
-          const lead = leads.find(l => l.id === p.leadId) || {};
-          const c = cache[soDigitos(p.numero)];
-          const st = !procAtivo(p) ? 'não consultado (lead encerrado ou sem viabilidade)' : problemaNumeroCnj(p.numero) ? 'não consultado (número com problema)' : prazosErros[p.id] ? 'ERRO: ' + prazosErros[p.id] : !c ? 'ainda não consultado — clique em Buscar' : `consultado em ${new Date(c.buscadoEm).toLocaleString('pt-BR')}: ${c.itens.length} publicação(ões) encontrada(s)`;
-          return `<div style="padding:3px 0; border-bottom:1px solid var(--border);"><b>${escapeHtml(lead.nome || '(sem nome)')}</b> — ${escapeHtml(p.numero || '(sem número)')} — ${escapeHtml(st)}</div>`;
-        }).join('') || 'Nenhum processo cadastrado.'}
-        </div></details>
-      ${problemas.length ? `<div style="background:var(--red-light, #F7E7E7); border:1px solid var(--red, #A13A3A); border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:12.5px;">
-        <b>⚠️ ${problemas.length} processo(s) com número a corrigir:</b>
-        ${problemas.map(x => `<div style="margin-top:4px;"><b>${escapeHtml(x.lead.nome || '(sem nome)')}</b> — ${escapeHtml(x.p.numero || '(sem número)')} — ${escapeHtml(x.motivo)}</div>`).join('')}
-        <div style="margin-top:6px; color:#6b6459;">Abra o card do cliente, corrija o número em "Processos" e busque de novo.</div>
-      </div>` : ''}
-      ${prazosCliente ? `<div style="background:var(--white); border:1px solid var(--border); border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:13px;">
-        <b style="color:var(--navy);">${escapeHtml(nomeCliente)}</b> — histórico de publicações e prazos (mais recente primeiro)
-        ${procsCliente.map(x => `<div style="margin-top:4px;">⚖️ ${escapeHtml(x.numero)} · ${escapeHtml([x.tribunal, x.orgao].filter(Boolean).join(' · ') || 'tribunal não informado')}</div>`).join('')}
-      </div>` : ''}
-      ${linhas.length ? `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px; background:var(--white);">
-        <thead><tr style="background:var(--navy); color:white; text-align:left;">${['Cliente', 'Processo / Tribunal', 'Órgão', 'Tipo', 'Disponibilizada', 'Prazo', 'Vence em (est.)', 'Situação', 'Teor', 'Li?'].map(h => `<th style="padding:8px 10px;">${h}</th>`).join('')}</tr></thead>
-        <tbody>${linhas.map(l => `<tr style="border-bottom:1px solid var(--border); vertical-align:top;">
-          <td style="padding:8px 10px;"><b>${escapeHtml(l.lead.nome || '—')}</b></td>
-          <td style="padding:8px 10px; white-space:nowrap;">${escapeHtml(l.p.numero)}<div style="font-size:11px; color:#6b6459;">${escapeHtml(l.it.tribunal || '—')}</div></td>
-          <td style="padding:8px 10px;">${escapeHtml([l.it.tribunal, l.it.orgao].filter(Boolean).join(' · '))}</td>
-          <td style="padding:8px 10px;">${escapeHtml(l.it.tipo)}</td>
-          <td style="padding:8px 10px; white-space:nowrap;">${fmtData(l.it.data)}</td>
-          <td style="padding:8px 10px;">${l.dias ? l.dias + ' dias' : '—'}</td>
-          <td style="padding:8px 10px; white-space:nowrap; ${corVenc(l.venc)}">${l.venc ? fmtData(l.venc) : '—'}</td>
-          <td style="padding:8px 10px; white-space:nowrap;">${!l.venc ? 'Sem prazo' : l.venc < hoje ? 'Vencido' : 'Em aberto'}</td>
-          <td style="padding:8px 10px; max-width:420px;"><details><summary style="cursor:pointer;">Ver teor</summary><div style="white-space:pre-wrap; margin-top:6px;">${escapeHtml((l.it.texto || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())}</div>${l.it.link ? `<a href="${escapeHtml(l.it.link)}" target="_blank" rel="noopener">Abrir no DJEN</a>` : ''}</details></td>
-          <td style="padding:8px 10px; text-align:center;"><input type="checkbox" class="chkLido" data-k="${escapeHtml(chavePublicacao(l))}" ${lidos.has(chavePublicacao(l)) ? 'checked' : ''} title="Marcar como lido" style="width:17px; height:17px; cursor:pointer;"></td>
-        </tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty-state"><div class="icon">⏰</div><h2>Nenhuma publicação para mostrar</h2><p>Clique em "Buscar prazos no DJEN" para consultar os processos ativos cadastrados no CRM.</p></div>`}
-    </div>`;
-  document.getElementById('btnBuscarDjen').addEventListener('click', buscarPrazosDjen);
-  el.querySelectorAll('.chkLido').forEach(c => c.addEventListener('change', () => {
-    const set = lidosLoad();
-    if (c.checked) set.add(c.dataset.k); else set.delete(c.dataset.k);
-    lidosSave(set);
-  }));
-  document.getElementById('prazosCliente').addEventListener('change', (e) => { prazosCliente = e.target.value; renderPrazos(); });
-  document.getElementById('prazosFiltro').addEventListener('change', (e) => { prazosFiltro = e.target.value; renderPrazos(); });
-}
-
 async function init() {
   if (!SUPABASE_URL || SUPABASE_URL.startsWith('COLE_AQUI') || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.startsWith('COLE_AQUI')) {
     renderSetupNeeded();
